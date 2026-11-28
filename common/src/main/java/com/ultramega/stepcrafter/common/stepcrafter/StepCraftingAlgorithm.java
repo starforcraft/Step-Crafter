@@ -11,13 +11,10 @@ import com.refinedmods.refinedstorage.api.resource.ResourceAmount;
 import com.refinedmods.refinedstorage.api.resource.ResourceKey;
 import com.refinedmods.refinedstorage.api.storage.Actor;
 import com.refinedmods.refinedstorage.api.storage.root.RootStorage;
-import com.refinedmods.refinedstorage.common.api.storage.root.FuzzyRootStorage;
 import com.refinedmods.refinedstorage.common.support.resource.FluidResource;
 import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
 
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -72,11 +69,8 @@ public final class StepCraftingAlgorithm {
                 ingredientsStatus.put(input, StepTaskStatus.ItemType.MISSING);
             }
 
-            for (final ResourceKey resourceCandidate : expandResourceCandidates(storageComponent, input)) {
-                //TODO: check if the ingredients can be requested
-                if (available(storageComponent, resourceCandidate, ingredient.amount(), actor, reserved) == ingredient.amount()) {
-                    return new ResolvedIngredient(ingredient, resourceCandidate, input);
-                }
+            if (available(storageComponent, input, ingredient.amount(), actor, reserved) == ingredient.amount()) {
+                return new ResolvedIngredient(ingredient, input, input);
             }
         }
 
@@ -109,19 +103,11 @@ public final class StepCraftingAlgorithm {
             return null;
         }
 
-        ResourceKey looseFluid = fluid;
-        long looseAmount = 0;
-        for (final ResourceKey candidate : expandResourceCandidates(storage, fluid)) {
-            final long amount = available(storage, candidate, ingredient.amount(), actor, reserved);
-            if (amount > looseAmount) {
-                looseFluid = candidate;
-                looseAmount = amount;
-            }
-        }
+        final long looseAmount = available(storage, fluid, ingredient.amount(), actor, reserved);
         final long fromStorage = looseAmount - looseAmount % volume;
         final long bucketCount = (ingredient.amount() - fromStorage) / volume;
         if (bucketCount == 0) {
-            return new ResolvedIngredient(ingredient, looseFluid, fluid);
+            return new ResolvedIngredient(ingredient, fluid, fluid);
         }
         final ItemResource bucket = new ItemResource(filledBucket);
         if (available(storage, bucket, bucketCount, actor, reserved) != bucketCount) {
@@ -129,7 +115,7 @@ public final class StepCraftingAlgorithm {
         }
         final ResourceAmount bucketInput = new ResourceAmount(bucket, bucketCount);
         final List<ResourceAmount> extractions = fromStorage == 0
-            ? List.of(bucketInput) : List.of(new ResourceAmount(looseFluid, fromStorage), bucketInput);
+            ? List.of(bucketInput) : List.of(new ResourceAmount(fluid, fromStorage), bucketInput);
         return new ResolvedIngredient(ingredient, fluid, extractions);
     }
 
@@ -219,14 +205,6 @@ public final class StepCraftingAlgorithm {
             .entrySet().stream()
             .map(e -> new Ingredient(e.getValue(), e.getKey()))
             .toList();
-    }
-
-    private static Collection<ResourceKey> expandResourceCandidates(final RootStorage rootStorage,
-                                                                   final ResourceKey resource) {
-        if (!(rootStorage instanceof FuzzyRootStorage fuzzyRootStorage)) {
-            return Collections.singletonList(resource);
-        }
-        return fuzzyRootStorage.getFuzzy(resource);
     }
 
     public record ResolvedIngredient(Ingredient ingredient, ResourceKey originalInput, List<ResourceAmount> extractions) {
