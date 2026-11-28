@@ -1,3 +1,5 @@
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+
 plugins {
     id("com.refinedmods.refinedarchitect.common")
 }
@@ -25,6 +27,7 @@ val modVersion: String by project
 refinedarchitect {
     version = modVersion
     common()
+    testing()
     publishing {
         maven = true
     }
@@ -48,4 +51,13 @@ dependencies {
     api("mezz.jei:jei-${minecraftVersion}-common:${jeiVersion}")
     compileOnlyApi("dev.emi:emi-xplat-mojmap:${emiVersion}")
     compileOnly("io.github.llamalad7:mixinextras-common:0.4.1")
+
+    testImplementation(libs.junit.api)
+    testRuntimeOnly(libs.junit.engine)
+}
+
+tasks.withType<Test>().configureEach {
+    extensions.configure<JacocoTaskExtension> {
+        includes = listOf("com.ultramega.stepcrafter.*")
+    }
 }
