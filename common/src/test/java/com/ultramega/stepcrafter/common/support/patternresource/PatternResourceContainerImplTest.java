@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PatternResourceContainerImplTest {
     private static final ResourceMinMaxAmount PAPER_AMOUNTS = new ResourceMinMaxAmount(new ItemResource(Items.PAPER), 10, 200, 50, ResourceStatus.CRAFTING);
@@ -60,6 +61,20 @@ class PatternResourceContainerImplTest {
         this.container.setItem(0, ItemStack.EMPTY);
 
         assertNull(this.container.get(0));
+    }
+
+    @Test
+    void clearsTheAmountsWhenTheContentIsCleared() {
+        this.container.setItem(0, new ItemStack(Items.PAPER));
+        this.container.set(0, PAPER_AMOUNTS);
+        final List<Integer> changes = new ArrayList<>();
+        this.container.setChangedListener(changes::add);
+
+        this.container.clearContent();
+
+        assertTrue(this.container.isEmpty());
+        assertNull(this.container.get(0));
+        assertEquals(List.of(0), changes);
     }
 
     @Test

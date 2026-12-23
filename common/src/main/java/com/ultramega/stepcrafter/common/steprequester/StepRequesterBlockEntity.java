@@ -23,6 +23,7 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamEncoder;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -36,7 +37,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
 
 public class StepRequesterBlockEntity extends AbstractEditableNameBlockEntity<StepRequesterNetworkNode>
-    implements ExtendedMenuProvider<StepRequesterData> {
+    implements Clearable, ExtendedMenuProvider<StepRequesterData> {
     static final int UPGRADES = 8;
     static final int FILTERS = 9 * 5;
 
@@ -176,6 +177,11 @@ public class StepRequesterBlockEntity extends AbstractEditableNameBlockEntity<St
             drops.addAll(this.upgradeContainer.getDrops());
             Containers.dropContents(this.level, pos, drops);
         }
+    }
+
+    @Override
+    public void clearContent() {
+        this.upgradeContainer.clearContent();
     }
 
     boolean isVisibleToTheStepRequesterManager() {

@@ -45,6 +45,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamEncoder;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.Nameable;
 import net.minecraft.world.entity.player.Inventory;
@@ -64,7 +65,7 @@ import org.slf4j.LoggerFactory;
 import static com.refinedmods.refinedstorage.common.support.AbstractDirectionalBlock.tryExtractDirection;
 
 public class StepCrafterBlockEntity extends AbstractEditableNameBlockEntity<StepCrafterNetworkNode>
-    implements ExtendedMenuProvider<StepCrafterData>, PatternProviderExternalPatternSink {
+    implements Clearable, ExtendedMenuProvider<StepCrafterData>, PatternProviderExternalPatternSink {
     static final int UPGRADES = 8;
     static final int PATTERNS = 9 * 5;
 
@@ -276,6 +277,12 @@ public class StepCrafterBlockEntity extends AbstractEditableNameBlockEntity<Step
             }
             Containers.dropContents(this.level, pos, drops);
         }
+    }
+
+    @Override
+    public void clearContent() {
+        this.upgradeContainer.clearContent();
+        this.patternResourceContainer.clearContent();
     }
 
     private void onPatternResourcesChange(final int index) {

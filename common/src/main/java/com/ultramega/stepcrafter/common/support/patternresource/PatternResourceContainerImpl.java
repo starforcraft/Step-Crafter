@@ -100,6 +100,14 @@ public class PatternResourceContainerImpl extends PatternInventory {
         }
     }
 
+    @Override
+    public void clearContent() {
+        super.clearContent();
+        for (int i = 0; i < this.size(); ++i) {
+            this.remove(i);
+        }
+    }
+
     public void remove(final int index) {
         this.update(index, null);
     }
