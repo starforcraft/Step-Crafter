@@ -5,6 +5,7 @@ import com.ultramega.stepcrafter.common.support.ResourceStatus;
 
 import com.refinedmods.refinedstorage.api.resource.ResourceAmount;
 import com.refinedmods.refinedstorage.api.resource.ResourceKey;
+import com.refinedmods.refinedstorage.common.Platform;
 import com.refinedmods.refinedstorage.common.api.support.resource.PlatformResourceKey;
 import com.refinedmods.refinedstorage.common.api.support.resource.ResourceFactory;
 import com.refinedmods.refinedstorage.common.autocrafting.PatternInventory;
@@ -14,6 +15,7 @@ import com.refinedmods.refinedstorage.common.content.DataComponents;
 import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -88,15 +90,18 @@ public class PatternResourceContainerImpl extends PatternInventory {
             return;
         }
 
-        if (this.slots[slot] == null && !stack.isEmpty()) {
-            this.setNewResource(slot, ItemResource.ofItemStack(stack));
-        } else if (this.slots[slot] != null && stack.isEmpty()) {
+        if (stack.isEmpty()) {
             this.remove(slot);
+            return;
+        }
+        final ItemResource resource = ItemResource.ofItemStack(stack);
+        if (!Objects.equals(resource, this.getResource(slot))) {
+            this.setNewResource(slot, resource);
         }
     }
 
     public void remove(final int index) {
-        this.slots[index] = null;
+        this.update(index, null);
     }
 
     public void setDefaultAmounts(final double minAmount, final double maxAmount, final double batchSize) {
@@ -107,28 +112,39 @@ public class PatternResourceContainerImpl extends PatternInventory {
     }
 
     public void setNewResource(final int index, final ResourceKey resourceKey) {
+        this.set(index, this.createWithDefaultAmounts(resourceKey));
+    }
+
+    private ResourceMinMaxAmount createWithDefaultAmounts(final ResourceKey resourceKey) {
         if (this.hasDefaultAmounts && resourceKey instanceof PlatformResourceKey resource) {
             final long minAmount = resource.getResourceType().normalizeAmount(this.defaultMinAmount);
             final long maxAmount = resource.getResourceType().normalizeAmount(this.defaultMaxAmount);
             final long batchSize = resource.getResourceType().normalizeAmount(this.defaultBatchSize);
 
-            this.set(index, new ResourceMinMaxAmount(resourceKey, minAmount, maxAmount, batchSize, ResourceStatus.FINISHED));
-        } else {
-            this.set(index, new ResourceMinMaxAmount(resourceKey, 0L, 0L, 1L, ResourceStatus.FINISHED));
+            return new ResourceMinMaxAmount(resourceKey, minAmount, maxAmount, batchSize, ResourceStatus.FINISHED);
         }
+        return new ResourceMinMaxAmount(resourceKey, 0L, 0L, 1L, ResourceStatus.FINISHED);
     }
 
     public void set(final int index, final ResourceMinMaxAmount resourceAmount) {
-        this.slots[index] = resourceAmount;
+        this.update(index, resourceAmount);
     }
 
-    public void setMinAmount(final int index, final long amount) {
+    private void update(final int index, @Nullable final ResourceMinMaxAmount resourceAmount) {
+        if (Objects.equals(this.slots[index], resourceAmount)) {
+            return;
+        }
+        this.slots[index] = resourceAmount;
+        this.changed(index);
+    }
+
+    public void setAmounts(final int index, final long minAmount, final long maxAmount, final long batchSize) {
         final ResourceMinMaxAmount slot = this.slots[index];
         if (slot == null) {
             return;
         }
 
-        this.slots[index] = slot.toBuilder().minAmount(amount).build();
+        this.update(index, slot.toBuilder().minAmount(minAmount).maxAmount(maxAmount).batchSize(batchSize).build());
     }
 
     public long getMinAmount(final int index) {
@@ -139,30 +155,12 @@ public class PatternResourceContainerImpl extends PatternInventory {
         return slot.minAmount();
     }
 
-    public void setMaxAmount(final int index, final long amount) {
-        final ResourceMinMaxAmount slot = this.slots[index];
-        if (slot == null) {
-            return;
-        }
-
-        this.slots[index] = slot.toBuilder().maxAmount(amount).build();
-    }
-
     public long getMaxAmount(final int index) {
         final ResourceMinMaxAmount slot = this.slots[index];
         if (slot == null) {
             return 0L;
         }
         return slot.maxAmount();
-    }
-
-    public void setBatchSize(final int index, final long amount) {
-        final ResourceMinMaxAmount slot = this.slots[index];
-        if (slot == null) {
-            return;
-        }
-
-        this.slots[index] = slot.toBuilder().batchSize(amount).build();
     }
 
     public long getBatchSize(final int index) {
@@ -214,22 +212,45 @@ public class PatternResourceContainerImpl extends PatternInventory {
         return slot < 9 * (this.slotUpgradesCount.get() + 1);
     }
 
+    @Override
+    public long getEnergyUsage() {
+        long activePatterns = 0;
+        for (int i = 0; i < this.getContainerSize(); ++i) {
+            if (this.isActive(i) && !this.getItem(i).isEmpty()) {
+                activePatterns++;
+            }
+        }
+        return activePatterns * Platform.INSTANCE.getConfig().getAutocrafter().getEnergyUsagePerPattern();
+    }
+
     public boolean isEmpty(final int index) {
         return this.get(index) == null;
     }
 
-    protected final void changed(final int index) {
+    private void changed(final int index) {
         if (this.changedListener != null) {
             this.changedListener.accept(index);
         }
     }
 
+    /**
+     * Loads the saved amounts. The items must already have been loaded, as the amounts are matched with them.
+     */
     public void load(final PatternResourceContainerContents contents) {
         final List<Optional<ResourceMinMaxAmount>> contentsSlots = contents.slots();
-        for (int i = 0; i < this.size() && i < contentsSlots.size(); ++i) {
-            final Optional<ResourceMinMaxAmount> slotContents = contentsSlots.get(i);
-            this.slots[i] = slotContents.orElse(null);
+        for (int i = 0; i < this.size(); ++i) {
+            final ResourceMinMaxAmount saved = i < contentsSlots.size() ? contentsSlots.get(i).orElse(null) : null;
+            this.slots[i] = this.isFilter ? saved : this.matchWithItem(this.getItem(i), saved);
         }
+    }
+
+    @Nullable
+    private ResourceMinMaxAmount matchWithItem(final ItemStack stack, @Nullable final ResourceMinMaxAmount saved) {
+        if (stack.isEmpty()) {
+            return null;
+        }
+        final ItemResource resource = ItemResource.ofItemStack(stack);
+        return saved == null ? this.createWithDefaultAmounts(resource) : saved.toBuilder().resource(resource).build();
     }
 
     @Nullable

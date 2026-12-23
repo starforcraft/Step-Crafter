@@ -3,13 +3,14 @@ package com.ultramega.stepcrafter.common.steprequester;
 import com.ultramega.stepcrafter.common.mixin.AutocraftingNetworkComponentImplInvoker;
 import com.ultramega.stepcrafter.common.support.ResourceMinMaxAmount;
 import com.ultramega.stepcrafter.common.support.ResourceStatus;
+import com.ultramega.stepcrafter.common.support.StepCrafterNetworkNodeTypes;
 import com.ultramega.stepcrafter.common.support.patternresource.PatternResourceContainerImpl;
 
 import com.refinedmods.refinedstorage.api.autocrafting.task.TaskId;
 import com.refinedmods.refinedstorage.api.network.autocrafting.AutocraftingNetworkComponent;
 import com.refinedmods.refinedstorage.api.network.autocrafting.PatternProvider;
 import com.refinedmods.refinedstorage.api.network.impl.autocrafting.TimeoutableCancellationToken;
-import com.refinedmods.refinedstorage.api.network.impl.node.SimpleNetworkNode;
+import com.refinedmods.refinedstorage.api.network.impl.node.ConfigurableEnergyNetworkNode;
 import com.refinedmods.refinedstorage.api.network.node.NetworkNodeActor;
 import com.refinedmods.refinedstorage.api.network.storage.StorageNetworkComponent;
 import com.refinedmods.refinedstorage.api.storage.Actor;
@@ -20,7 +21,7 @@ import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
-public class StepRequesterNetworkNode extends SimpleNetworkNode {
+public class StepRequesterNetworkNode extends ConfigurableEnergyNetworkNode {
     private static final int FAILED_TASK_TIMEOUT_TICKS = 20;
 
     private final Actor actor = new NetworkNodeActor(this);
@@ -30,7 +31,7 @@ public class StepRequesterNetworkNode extends SimpleNetworkNode {
     private StepRequesterBlockEntity blockEntity;
 
     public StepRequesterNetworkNode(final long energyUsage) {
-        super(energyUsage);
+        super(StepCrafterNetworkNodeTypes.STEP_REQUESTER, energyUsage);
     }
 
     @Override
@@ -49,7 +50,7 @@ public class StepRequesterNetworkNode extends SimpleNetworkNode {
         final PatternResourceContainerImpl filterContainer = this.blockEntity.getFilterContainer();
         for (int i = 0; i < filterContainer.getContainerSize(); i++) {
             final ResourceMinMaxAmount resource = filterContainer.get(i);
-            if (resource == null || resource.batchSize() == 0) {
+            if (resource == null || resource.batchSize() == 0 || !filterContainer.isActive(i)) {
                 this.failedTaskTimeouts.remove(i);
                 continue;
             }

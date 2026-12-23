@@ -79,8 +79,8 @@ public abstract class AbstractStepManagerScreen<T extends AbstractStepManagerCon
     }
 
     @Override
-    protected void init(final int rows) {
-        super.init(rows);
+    protected void initStretching(final int rows, final int topHeight) {
+        super.initStretching(rows, topHeight);
 
         this.getMenu().setListener(() -> {
             this.resize();
@@ -132,7 +132,7 @@ public abstract class AbstractStepManagerScreen<T extends AbstractStepManagerCon
             .stream()
             .map(group -> group.isVisible() ? group.getVisibleRows() + 1 : 0)
             .reduce(0, Integer::sum);
-        this.updateScrollbar(totalRows);
+        this.updateScrollbarRows(totalRows);
     }
 
     @Override
@@ -199,7 +199,8 @@ public abstract class AbstractStepManagerScreen<T extends AbstractStepManagerCon
                               final int topHeight,
                               final int rows,
                               final int mouseX,
-                              final int mouseY) {
+                              final int mouseY,
+                              final float partialTicks) {
         if (!this.menu.isActive()) {
             graphics.fill(
                 x + 7 + 1,

@@ -22,7 +22,7 @@ repositories {
     }
 }
 
-val modVersion: String by project
+val modVersion = providers.gradleProperty("modVersion").get()
 
 refinedarchitect {
     version = modVersion
@@ -37,11 +37,11 @@ base {
     archivesName.set("stepcrafter-common")
 }
 
-val refinedstorageVersion: String by project
-val refinedstorageQuartzArsenalVersion: String by project
-val jeiVersion: String by project
-val emiVersion: String by project
-val minecraftVersion: String by project
+val refinedstorageVersion = providers.gradleProperty("refinedstorageVersion").get()
+val refinedstorageQuartzArsenalVersion = providers.gradleProperty("refinedstorageQuartzArsenalVersion").get()
+val jeiVersion = providers.gradleProperty("jeiVersion").get()
+val emiVersion = providers.gradleProperty("emiVersion").get()
+val minecraftVersion = providers.gradleProperty("minecraftVersion").get()
 
 dependencies {
     api("com.refinedmods.refinedstorage:refinedstorage-common:${refinedstorageVersion}")

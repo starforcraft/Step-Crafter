@@ -24,7 +24,7 @@ repositories {
     }
 }
 
-val modVersion: String by project
+val modVersion = providers.gradleProperty("modVersion").get()
 
 refinedarchitect {
     modId = "stepcrafter"
@@ -39,14 +39,14 @@ base {
     archivesName.set("stepcrafter-fabric")
 }
 
-val refinedstorageVersion: String by project
-val refinedstorageQuartzArsenalVersion: String by project
-val jeiVersion: String by project
-val emiVersion: String by project
-val minecraftVersion: String by project
+val refinedstorageVersion = providers.gradleProperty("refinedstorageVersion").get()
+val refinedstorageQuartzArsenalVersion = providers.gradleProperty("refinedstorageQuartzArsenalVersion").get()
+val jeiVersion = providers.gradleProperty("jeiVersion").get()
+val emiVersion = providers.gradleProperty("emiVersion").get()
+val minecraftVersion = providers.gradleProperty("minecraftVersion").get()
 
-val commonJava by configurations.existing
-val commonResources by configurations.existing
+val commonJava = configurations.named("commonJava")
+val commonResources = configurations.named("commonResources")
 
 dependencies {
     compileOnly(project(":common"))

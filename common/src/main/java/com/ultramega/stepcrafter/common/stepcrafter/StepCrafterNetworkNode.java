@@ -6,6 +6,7 @@ import com.ultramega.stepcrafter.common.stepcrafter.task.StepTaskContainer;
 import com.ultramega.stepcrafter.common.support.PatternMinMax;
 import com.ultramega.stepcrafter.common.support.ResourceMinMaxAmount;
 import com.ultramega.stepcrafter.common.support.ResourceStatus;
+import com.ultramega.stepcrafter.common.support.StepCrafterNetworkNodeTypes;
 import com.ultramega.stepcrafter.common.support.patternresource.PatternResourceContainerImpl;
 
 import com.refinedmods.refinedstorage.api.autocrafting.Pattern;
@@ -13,7 +14,7 @@ import com.refinedmods.refinedstorage.api.autocrafting.PatternType;
 import com.refinedmods.refinedstorage.api.autocrafting.task.ExternalPatternSink.Result;
 import com.refinedmods.refinedstorage.api.autocrafting.task.TaskId;
 import com.refinedmods.refinedstorage.api.core.Action;
-import com.refinedmods.refinedstorage.api.network.impl.node.SimpleNetworkNode;
+import com.refinedmods.refinedstorage.api.network.impl.node.ConfigurableEnergyNetworkNode;
 import com.refinedmods.refinedstorage.api.network.node.NetworkNodeActor;
 import com.refinedmods.refinedstorage.api.network.storage.StorageNetworkComponent;
 import com.refinedmods.refinedstorage.api.resource.ResourceKey;
@@ -32,7 +33,7 @@ import static com.ultramega.stepcrafter.common.stepcrafter.StepCraftingAlgorithm
 import static com.ultramega.stepcrafter.common.stepcrafter.StepCraftingAlgorithm.insertIntoNetwork;
 import static com.ultramega.stepcrafter.common.stepcrafter.StepCraftingAlgorithm.prepareCraft;
 
-public class StepCrafterNetworkNode extends SimpleNetworkNode implements StepCrafterProvider {
+public class StepCrafterNetworkNode extends ConfigurableEnergyNetworkNode implements StepCrafterProvider {
     private static final Logger LOGGER = LoggerFactory.getLogger(StepCrafterNetworkNode.class);
 
     private final Actor actor = new NetworkNodeActor(this);
@@ -41,11 +42,12 @@ public class StepCrafterNetworkNode extends SimpleNetworkNode implements StepCra
     private int priority;
     @Nullable
     private final PatternMinMax[] patterns;
+    private boolean patternsExposed;
 
     private StepCrafterBlockEntity blockEntity;
 
     public StepCrafterNetworkNode(final long energyUsage, final int patterns) {
-        super(energyUsage);
+        super(StepCrafterNetworkNodeTypes.STEP_CRAFTER, energyUsage);
         this.patterns = new PatternMinMax[patterns];
     }
 
@@ -134,11 +136,11 @@ public class StepCrafterNetworkNode extends SimpleNetworkNode implements StepCra
             return;
         }
         LOGGER.debug("Detected pattern change at index {}: {} -> {}", index, oldPattern, pattern);
-        if (oldPattern != null) {
+        if (oldPattern != null && this.patternsExposed) {
             this.parents.forEach(parent -> parent.remove(this, oldPattern));
         }
         this.patterns[index] = pattern;
-        if (pattern != null) {
+        if (pattern != null && this.patternsExposed) {
             this.parents.forEach(parent -> parent.add(this, pattern, this.priority));
         }
     }
@@ -146,17 +148,25 @@ public class StepCrafterNetworkNode extends SimpleNetworkNode implements StepCra
     @Override
     protected void onActiveChanged(final boolean newActive) {
         super.onActiveChanged(newActive);
-        if (!newActive) {
-            for (final PatternMinMax pattern : this.patterns) {
-                if (pattern != null) {
-                    this.parents.forEach(parent -> parent.remove(this, pattern));
-                }
-            }
+        if (this.patternsExposed == newActive) {
             return;
         }
+        this.patternsExposed = newActive;
+        this.parents.forEach(newActive ? this::addPatterns : this::removePatterns);
+    }
+
+    private void addPatterns(final StepCraftingParentContainer parent) {
         for (final PatternMinMax pattern : this.patterns) {
             if (pattern != null) {
-                this.parents.forEach(parent -> parent.add(this, pattern, this.priority));
+                parent.add(this, pattern, this.priority);
+            }
+        }
+    }
+
+    private void removePatterns(final StepCraftingParentContainer parent) {
+        for (final PatternMinMax pattern : this.patterns) {
+            if (pattern != null) {
+                parent.remove(this, pattern);
             }
         }
     }
@@ -165,10 +175,8 @@ public class StepCrafterNetworkNode extends SimpleNetworkNode implements StepCra
     public void onAddedIntoContainer(final StepCraftingParentContainer parentContainer) {
         this.parents.add(parentContainer);
         this.tasks.onAddedIntoContainer(parentContainer);
-        for (final PatternMinMax pattern : this.patterns) {
-            if (pattern != null) {
-                parentContainer.add(this, pattern, this.priority);
-            }
+        if (this.patternsExposed) {
+            this.addPatterns(parentContainer);
         }
     }
 
@@ -176,10 +184,8 @@ public class StepCrafterNetworkNode extends SimpleNetworkNode implements StepCra
     public void onRemovedFromContainer(final StepCraftingParentContainer parentContainer) {
         this.tasks.onRemovedFromContainer(parentContainer);
         this.parents.remove(parentContainer);
-        for (final PatternMinMax pattern : this.patterns) {
-            if (pattern != null) {
-                parentContainer.remove(this, pattern);
-            }
+        if (this.patternsExposed) {
+            this.removePatterns(parentContainer);
         }
     }
 
@@ -211,7 +217,7 @@ public class StepCrafterNetworkNode extends SimpleNetworkNode implements StepCra
         this.priority = priority;
         for (final PatternMinMax pattern : this.patterns) {
             if (pattern != null) {
-                this.parents.forEach(parent -> parent.update(pattern, priority));
+                this.parents.forEach(parent -> parent.update(this, pattern, priority));
             }
         }
     }

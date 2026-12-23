@@ -27,11 +27,8 @@ import java.util.PriorityQueue;
 import java.util.Set;
 
 public class StepCraftingNetworkComponentImpl implements StepCraftingNetworkComponent, StepCraftingParentContainer {
-    private final Set<PatternMinMax> patterns = new HashSet<>();
     private final Set<StepCrafterProvider> providers = new HashSet<>();
-    private final Map<PatternMinMax, StepCrafterProvider> providerByPattern = new HashMap<>();
     private final Map<ResourceKey, PriorityQueue<PatternHolder>> patternsByOutput = new HashMap<>();
-    private final Set<ResourceMinMaxAmount> outputs = new HashSet<>();
     private final Map<TaskId, StepCrafterProvider> providerByTaskId = new HashMap<>();
     private final Set<StepTaskStatusListener> statusListeners = new HashSet<>();
 
@@ -55,8 +52,7 @@ public class StepCraftingNetworkComponentImpl implements StepCraftingNetworkComp
         }
 
         final StepTask task = new StepTaskImpl(resource, amount, holder.pattern.pattern(), actor, notify);
-        final StepCrafterProvider provider = this.providerByPattern.get(holder.pattern);
-        provider.addTask(task);
+        holder.provider.addTask(task);
         return Optional.of(task.getId());
     }
 
@@ -88,7 +84,11 @@ public class StepCraftingNetworkComponentImpl implements StepCraftingNetworkComp
 
     @Override
     public Set<ResourceMinMaxAmount> getOutputs() {
-        return this.outputs;
+        final Set<ResourceMinMaxAmount> outputs = new HashSet<>();
+        this.patternsByOutput.forEach((resource, holders) -> holders.forEach(holder -> outputs.add(
+            new ResourceMinMaxAmount(resource, holder.pattern.minAmount(), holder.pattern.maxAmount(), 1L, ResourceStatus.FINISHED)
+        )));
+        return outputs;
     }
 
     @Override
@@ -116,55 +116,38 @@ public class StepCraftingNetworkComponentImpl implements StepCraftingNetworkComp
 
     @Override
     public void add(final StepCrafterProvider provider, final PatternMinMax pattern, final int priority) {
-        this.patterns.add(pattern);
-        this.providerByPattern.put(pattern, provider);
-        pattern.pattern().layout().outputs().forEach(output ->
-            this.outputs.add(new ResourceMinMaxAmount(output.resource(), pattern.minAmount(), pattern.maxAmount(), 1L, ResourceStatus.FINISHED)));
         for (final ResourceAmount output : pattern.pattern().layout().outputs()) {
             this.patternsByOutput.computeIfAbsent(output.resource(), k -> new PriorityQueue<>(
                 Comparator.comparingInt(PatternHolder::priority).reversed()
-            )).add(new PatternHolder(pattern, priority));
+            )).add(new PatternHolder(provider, pattern, priority));
         }
     }
 
     @Override
     public void remove(final StepCrafterProvider provider, final PatternMinMax pattern) {
-        this.patterns.remove(pattern);
-        this.providerByPattern.remove(pattern);
         for (final ResourceAmount output : pattern.pattern().layout().outputs()) {
             final PriorityQueue<PatternHolder> holders = this.patternsByOutput.get(output.resource());
             if (holders == null) {
                 continue;
             }
-            holders.removeIf(holder -> holder.pattern.equals(pattern));
+            // The same pattern can be present in multiple slots, so only a single holder may be removed
+            holders.stream().filter(holder -> holder.isFor(provider, pattern)).findFirst().ifPresent(holders::remove);
             if (holders.isEmpty()) {
                 this.patternsByOutput.remove(output.resource());
-            }
-
-            final boolean noOtherPatternHasThisOutput = this.patterns.stream()
-                .noneMatch(otherPattern -> otherPattern.pattern().layout().outputs().stream()
-                    .anyMatch(o -> o.resource().equals(output.resource()))
-                    && otherPattern.minAmount() == pattern.minAmount()
-                    && otherPattern.maxAmount() == pattern.maxAmount()
-                    && otherPattern.batchSize() == pattern.batchSize());
-            if (noOtherPatternHasThisOutput) {
-                this.outputs.removeIf(r -> r.resource().equals(output.resource())
-                    && r.minAmount() == pattern.minAmount()
-                    && r.maxAmount() == pattern.maxAmount()
-                    && r.batchSize() == pattern.batchSize());
             }
         }
     }
 
     @Override
-    public void update(final PatternMinMax pattern, final int priority) {
+    public void update(final StepCrafterProvider provider, final PatternMinMax pattern, final int priority) {
         for (final ResourceAmount output : pattern.pattern().layout().outputs()) {
             final PriorityQueue<PatternHolder> holders = this.patternsByOutput.get(output.resource());
             if (holders == null) {
                 continue;
             }
-            holders.removeIf(holder -> holder.pattern.equals(pattern));
-            holders.add(new PatternHolder(pattern, priority));
+            final List<PatternHolder> updated = holders.stream().filter(holder -> holder.isFor(provider, pattern)).toList();
+            holders.removeAll(updated);
+            updated.forEach(holder -> holders.add(new PatternHolder(provider, pattern, priority)));
         }
     }
 
@@ -194,6 +177,9 @@ public class StepCraftingNetworkComponentImpl implements StepCraftingNetworkComp
         this.statusListeners.forEach(listener -> listener.taskStatusChanged(status));
     }
 
-    private record PatternHolder(PatternMinMax pattern, int priority) {
+    private record PatternHolder(StepCrafterProvider provider, PatternMinMax pattern, int priority) {
+        private boolean isFor(final StepCrafterProvider otherProvider, final PatternMinMax otherPattern) {
+            return this.provider == otherProvider && this.pattern.equals(otherPattern);
+        }
     }
 }

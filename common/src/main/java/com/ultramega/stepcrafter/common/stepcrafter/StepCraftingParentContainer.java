@@ -8,7 +8,7 @@ public interface StepCraftingParentContainer {
 
     void remove(StepCrafterProvider provider, PatternMinMax pattern);
 
-    void update(PatternMinMax pattern, int priority);
+    void update(StepCrafterProvider provider, PatternMinMax pattern, int priority);
 
     void taskAdded(StepCrafterProvider provider, StepTask task);
 

@@ -4,6 +4,7 @@ import com.ultramega.stepcrafter.common.ContentNames;
 import com.ultramega.stepcrafter.common.Platform;
 import com.ultramega.stepcrafter.common.registry.BlockEntities;
 import com.ultramega.stepcrafter.common.stepmanager.AbstractStepManagerBlockEntity;
+import com.ultramega.stepcrafter.common.support.StepCrafterNetworkNodeTypes;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -15,7 +16,8 @@ import org.jspecify.annotations.Nullable;
 
 public class StepCrafterManagerBlockEntity extends AbstractStepManagerBlockEntity {
     public StepCrafterManagerBlockEntity(final BlockPos pos, final BlockState state) {
-        super(BlockEntities.INSTANCE.getStepCrafterManager(), pos, state, Platform.INSTANCE.getConfig().getStepCrafterManager().getEnergyUsage());
+        super(BlockEntities.INSTANCE.getStepCrafterManager(), pos, state, StepCrafterNetworkNodeTypes.STEP_CRAFTER_MANAGER,
+            Platform.INSTANCE.getConfig().getStepCrafterManager().getEnergyUsage());
     }
 
     @Override

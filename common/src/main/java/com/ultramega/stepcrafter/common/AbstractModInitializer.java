@@ -23,9 +23,13 @@ import com.ultramega.stepcrafter.common.steprequester.StepRequesterContainerMenu
 import com.ultramega.stepcrafter.common.steprequester.StepRequesterData;
 import com.ultramega.stepcrafter.common.steprequester.manager.StepRequesterManagerBlockEntity;
 import com.ultramega.stepcrafter.common.steprequester.manager.StepRequesterManagerContainerMenu;
+import com.ultramega.stepcrafter.common.support.StepCrafterNetworkNodeTypes;
 import com.ultramega.stepcrafter.common.upgrade.SimpleUpgradeItem;
 
+import com.refinedmods.refinedstorage.api.network.node.NetworkNodeType;
 import com.refinedmods.refinedstorage.common.api.RefinedStorageApi;
+import com.refinedmods.refinedstorage.common.api.networking.NetworkMonitorDeviceCategory;
+import com.refinedmods.refinedstorage.common.api.networking.NetworkMonitorDeviceType;
 import com.refinedmods.refinedstorage.common.api.upgrade.AbstractUpgradeItem;
 import com.refinedmods.refinedstorage.common.content.BlockEntityTypeFactory;
 import com.refinedmods.refinedstorage.common.content.ExtendedMenuTypeFactory;
@@ -34,6 +38,8 @@ import com.refinedmods.refinedstorage.common.support.resource.ResourceCodecs;
 
 import java.util.function.Supplier;
 
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -42,6 +48,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 public abstract class AbstractModInitializer {
     protected final void initializePlatformApi() {
         this.registerNetworkComponents();
+        this.registerNetworkMonitorDeviceTypes();
     }
 
     protected final void registerBlocks(final RegistryCallback<Block> callback) {
@@ -132,6 +139,22 @@ public abstract class AbstractModInitializer {
         RefinedStorageApi.INSTANCE.getNetworkComponentMapFactory().addFactory(
             StepCraftingNetworkComponent.class,
             network -> new PlatformStepCraftingNetworkComponent()
+        );
+    }
+
+    private void registerNetworkMonitorDeviceTypes() {
+        registerAutocraftingDeviceType(StepCrafterNetworkNodeTypes.STEP_CRAFTER, ContentIds.STEP_CRAFTER, ContentNames.STEP_CRAFTER);
+        registerAutocraftingDeviceType(StepCrafterNetworkNodeTypes.STEP_REQUESTER, ContentIds.STEP_REQUESTER, ContentNames.STEP_REQUESTER);
+        registerAutocraftingDeviceType(StepCrafterNetworkNodeTypes.STEP_CRAFTER_MANAGER, ContentIds.STEP_CRAFTER_MANAGER, ContentNames.STEP_CRAFTER_MANAGER);
+        registerAutocraftingDeviceType(StepCrafterNetworkNodeTypes.STEP_CRAFTING_MONITOR, ContentIds.STEP_CRAFTING_MONITOR, ContentNames.STEP_CRAFTING_MONITOR);
+        registerAutocraftingDeviceType(StepCrafterNetworkNodeTypes.STEP_REQUESTER_MANAGER, ContentIds.STEP_REQUESTER_MANAGER, ContentNames.STEP_REQUESTER_MANAGER);
+    }
+
+    private static void registerAutocraftingDeviceType(final NetworkNodeType nodeType, final Identifier id, final Component name) {
+        RefinedStorageApi.INSTANCE.registerNetworkMonitorDeviceType(
+            nodeType,
+            new NetworkMonitorDeviceType(id, name),
+            NetworkMonitorDeviceCategory.AUTOCRAFTING
         );
     }
 

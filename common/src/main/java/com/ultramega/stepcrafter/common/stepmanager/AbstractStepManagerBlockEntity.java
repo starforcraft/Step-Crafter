@@ -3,8 +3,9 @@ package com.ultramega.stepcrafter.common.stepmanager;
 import com.ultramega.stepcrafter.common.support.patternresource.PatternResourceContainerImpl;
 
 import com.refinedmods.refinedstorage.api.network.Network;
-import com.refinedmods.refinedstorage.api.network.impl.node.SimpleNetworkNode;
+import com.refinedmods.refinedstorage.api.network.impl.node.ConfigurableEnergyNetworkNode;
 import com.refinedmods.refinedstorage.api.network.node.GraphNetworkComponent;
+import com.refinedmods.refinedstorage.api.network.node.NetworkNodeType;
 import com.refinedmods.refinedstorage.common.support.AbstractDirectionalBlock;
 import com.refinedmods.refinedstorage.common.support.containermenu.NetworkNodeExtendedMenuProvider;
 import com.refinedmods.refinedstorage.common.support.network.AbstractBaseNetworkNodeContainerBlockEntity;
@@ -23,15 +24,16 @@ import net.minecraft.world.Container;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
-public abstract class AbstractStepManagerBlockEntity extends AbstractBaseNetworkNodeContainerBlockEntity<SimpleNetworkNode>
+public abstract class AbstractStepManagerBlockEntity extends AbstractBaseNetworkNodeContainerBlockEntity<ConfigurableEnergyNetworkNode>
     implements NetworkNodeExtendedMenuProvider<StepManagerData> {
     private final Set<StepManagerWatcher> watchers = new HashSet<>();
 
     public AbstractStepManagerBlockEntity(final BlockEntityType<? extends AbstractStepManagerBlockEntity> blockEntity,
                                           final BlockPos pos,
                                           final BlockState state,
+                                          final NetworkNodeType nodeType,
                                           final long energyUsage) {
-        super(blockEntity, pos, state, new SimpleNetworkNode(energyUsage));
+        super(blockEntity, pos, state, new ConfigurableEnergyNetworkNode(nodeType, energyUsage));
     }
 
     void addWatcher(final StepManagerWatcher watcher) {

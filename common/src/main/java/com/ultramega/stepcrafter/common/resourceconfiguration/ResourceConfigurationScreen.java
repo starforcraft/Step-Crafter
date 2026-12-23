@@ -105,8 +105,8 @@ public class ResourceConfigurationScreen extends AbstractAdvancedBaseScreen<Reso
             mouseX,
             mouseY
         );
-        this.titleMarquee.render(graphics, this.leftPos + this.titleLabelX, this.topPos + this.titleLabelY, this.font, hoveringOverTitle,
-            this.minecraft.getDeltaTracker().getGameTimeDeltaTicks());
+        this.titleMarquee.updateStateAndRender(graphics, this.leftPos + this.titleLabelX, this.topPos + this.titleLabelY, this.font,
+            hoveringOverTitle, this.minecraft.getDeltaTracker().getGameTimeDeltaTicks());
         graphics.pose().pushMatrix();
         graphics.pose().translate(this.leftPos, this.topPos);
 

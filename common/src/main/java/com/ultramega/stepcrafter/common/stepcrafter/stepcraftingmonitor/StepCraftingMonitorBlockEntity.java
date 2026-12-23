@@ -6,10 +6,11 @@ import com.ultramega.stepcrafter.common.network.stepcrafter.StepCraftingNetworkC
 import com.ultramega.stepcrafter.common.registry.BlockEntities;
 import com.ultramega.stepcrafter.common.stepcrafter.status.StepTaskStatus;
 import com.ultramega.stepcrafter.common.stepcrafter.status.StepTaskStatusListener;
+import com.ultramega.stepcrafter.common.support.StepCrafterNetworkNodeTypes;
 
 import com.refinedmods.refinedstorage.api.autocrafting.task.TaskId;
 import com.refinedmods.refinedstorage.api.network.Network;
-import com.refinedmods.refinedstorage.api.network.impl.node.SimpleNetworkNode;
+import com.refinedmods.refinedstorage.api.network.impl.node.ConfigurableEnergyNetworkNode;
 import com.refinedmods.refinedstorage.common.autocrafting.monitor.AutocraftingMonitorWatcher;
 import com.refinedmods.refinedstorage.common.support.AbstractDirectionalBlock;
 import com.refinedmods.refinedstorage.common.support.containermenu.NetworkNodeExtendedMenuProvider;
@@ -30,13 +31,14 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.block.state.BlockState;
 
-public class StepCraftingMonitorBlockEntity extends AbstractBaseNetworkNodeContainerBlockEntity<SimpleNetworkNode>
+public class StepCraftingMonitorBlockEntity extends AbstractBaseNetworkNodeContainerBlockEntity<ConfigurableEnergyNetworkNode>
     implements NetworkNodeExtendedMenuProvider<StepCraftingMonitorData>, StepCraftingMonitor {
     private final Set<AutocraftingMonitorWatcher> watchers = new HashSet<>();
 
     //TODO: add wireless variant
     public StepCraftingMonitorBlockEntity(final BlockPos pos, final BlockState state) {
-        super(BlockEntities.INSTANCE.getStepCraftingMonitor(), pos, state, new SimpleNetworkNode(
+        super(BlockEntities.INSTANCE.getStepCraftingMonitor(), pos, state, new ConfigurableEnergyNetworkNode(
+            StepCrafterNetworkNodeTypes.STEP_CRAFTING_MONITOR,
             Platform.INSTANCE.getConfig().getStepCraftingMonitor().getEnergyUsage()
         ));
     }
