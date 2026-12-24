@@ -196,7 +196,8 @@ public abstract class AbstractStepManagerScreen<T extends AbstractStepManagerCon
                               final int topHeight,
                               final int rows,
                               final int mouseX,
-                              final int mouseY) {
+                              final int mouseY,
+                              final float partialTicks) {
         if (!this.menu.isActive()) {
             graphics.fill(
                 RenderType.guiOverlay(),

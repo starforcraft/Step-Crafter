@@ -64,6 +64,13 @@ public record ResourceMinMaxAmount(ResourceKey resource, long minAmount, long ma
         CoreValidations.validateNotNull(resource, "Resource must not be null");
     }
 
+    /**
+     * @return whether an amount is kept in stock, otherwise it's only craftable on request
+     */
+    public boolean isMaintained() {
+        return this.maxAmount > 0;
+    }
+
     public Builder toBuilder() {
         return new Builder()
             .resource(this.resource)

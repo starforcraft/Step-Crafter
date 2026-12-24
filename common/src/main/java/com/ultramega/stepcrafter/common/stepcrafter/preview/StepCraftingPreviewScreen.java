@@ -15,11 +15,13 @@ import com.google.common.util.concurrent.RateLimiter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
-import org.joml.Vector3f;
+import org.joml.Vector2i;
 
+import static com.refinedmods.refinedstorage.common.support.Sprites.ICON_SIZE;
 import static com.refinedmods.refinedstorage.common.util.IdentifierUtil.createTranslation;
 import static com.ultramega.stepcrafter.common.StepCrafterIdentifierUtil.createStepCrafterIdentifier;
 import static com.ultramega.stepcrafter.common.StepCrafterIdentifierUtil.createStepCrafterTranslation;
@@ -35,6 +37,12 @@ public class StepCraftingPreviewScreen extends AbstractAmountScreen<StepCrafting
         "autocrafting_preview.cancelling.force_close");
     private static final MutableComponent NOTIFY = createTranslation("gui", "autocrafting_preview.notify");
     private static final MutableComponent NOTIFY_HELP = createTranslation("gui", "autocrafting_preview.notify.help");
+    private static final MutableComponent RESET = createTranslation("gui", "configure_amount.reset");
+    private static final MutableComponent CANCEL = Component.translatable("gui.cancel");
+
+    private static final int ACTION_BUTTONS_X = 7;
+    private static final int ACTION_BUTTONS_Y = 222 - 107;
+    private static final int ACTION_BUTTONS_SPACING = 3;
 
     @Nullable
     private CheckboxWidget notifyCheckbox;
@@ -64,21 +72,35 @@ public class StepCraftingPreviewScreen extends AbstractAmountScreen<StepCrafting
             AmountScreenConfiguration.AmountScreenConfigurationBuilder.<Double>create()
                 .withInitialAmount(1D)
                 .withIncrementsTop(1, 10, 64)
-                .withIncrementsTopStartPosition(new Vector3f(80, 20, 0))
+                .withIncrementsTopStartPosition(80, 20)
                 .withIncrementsBottom(-1, -10, -64)
-                .withIncrementsBottomStartPosition(new Vector3f(80, 71, 0))
-                .withAmountFieldPosition(new Vector3f(77, 51, 0))
-                .withActionButtonsStartPosition(new Vector3f(7, 222 - 107, 0))
-                .withHorizontalActionButtons(true)
+                .withIncrementsBottomStartPosition(80, 71)
+                .withAmountFieldPosition(77, 51)
+                .withConfirmButtonText(START)
+                .withCancelButton(ACTION_BUTTONS_X, ACTION_BUTTONS_Y)
+                .withResetButton(getResetButtonX(), ACTION_BUTTONS_Y)
+                .withConfirmButton(width -> new Vector2i(getConfirmButtonX(), ACTION_BUTTONS_Y))
                 .withMinAmount(menu::getMinAmount)
                 .withResetAmount(1D)
-                .withConfirmButtonText(START)
                 .build(),
             DoubleAmountOperations.INSTANCE
         );
         this.imageWidth = 254;
         this.imageHeight = 142;
         this.getMenu().setListener(this);
+    }
+
+    private static int getResetButtonX() {
+        return ACTION_BUTTONS_X + getActionButtonWidth(CANCEL) + ACTION_BUTTONS_SPACING;
+    }
+
+    private static int getConfirmButtonX() {
+        return getResetButtonX() + getActionButtonWidth(RESET) + ACTION_BUTTONS_SPACING;
+    }
+
+    // Has to match the button width calculated in AmountScreenConfigurationBuilder
+    private static int getActionButtonWidth(final Component text) {
+        return Minecraft.getInstance().font.width(text) + 4 * 2 + ICON_SIZE + 4;
     }
 
     @Override

@@ -26,7 +26,6 @@ import com.refinedmods.refinedstorage.api.resource.ResourceAmount;
 import com.refinedmods.refinedstorage.common.api.RefinedStorageApi;
 import com.refinedmods.refinedstorage.common.api.autocrafting.PlatformPatternProviderExternalPatternSink;
 import com.refinedmods.refinedstorage.common.api.support.network.InWorldNetworkNodeContainer;
-import com.refinedmods.refinedstorage.common.autocrafting.PatternInventory;
 import com.refinedmods.refinedstorage.common.autocrafting.autocrafter.AutocrafterData;
 import com.refinedmods.refinedstorage.common.autocrafting.autocrafter.InWorldExternalPatternSinkKey;
 import com.refinedmods.refinedstorage.common.support.AbstractDirectionalBlock;
@@ -52,6 +51,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamEncoder;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Nameable;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -68,7 +68,7 @@ import static com.ultramega.stepcrafter.common.stepcrafter.task.StepTaskSnapshot
 import static com.ultramega.stepcrafter.common.stepcrafter.task.StepTaskSnapshotPersistence.encodeSnapshot;
 
 public class StepCrafterBlockEntity extends AbstractEditableNameBlockEntity<StepCrafterNetworkNode>
-    implements ExtendedMenuProvider<StepCrafterData>, BlockEntityWithDrops, PatternInventory.Listener,
+    implements Clearable, ExtendedMenuProvider<StepCrafterData>, BlockEntityWithDrops,
     PatternProviderExternalPatternSink, ExternalPatternSinkKeyProvider {
     static final int UPGRADES = 8;
     static final int PATTERNS = 9 * 5;
@@ -104,12 +104,13 @@ public class StepCrafterBlockEntity extends AbstractEditableNameBlockEntity<Step
         );
         this.patternResourceContainer = createPatternResourcesContainer(this::getLevel, this::getSlotUpgradesCount);
         this.upgradeContainer = new UpgradeContainer(UPGRADES, UpgradeDestinations.STEP_CRAFTER, (c, upgradeEnergyUsage) -> {
+            this.slotUpgradesCount = c.getAmount(Items.INSTANCE.getSlotUpgrade());
             final long baseEnergyUsage = Platform.INSTANCE.getConfig().getStepCrafter().getEnergyUsage();
             final long patternEnergyUsage = this.patternResourceContainer.getEnergyUsage();
             this.mainNetworkNode.setEnergyUsage(baseEnergyUsage + patternEnergyUsage + upgradeEnergyUsage);
             this.speed = Math.clamp((long) c.getAmount(com.refinedmods.refinedstorage.common.content.Items.INSTANCE.getSpeedUpgrade())
                 * Platform.INSTANCE.getConfig().getStepCrafter().getSpeedMultiplier(), 0, Integer.MAX_VALUE);
-            this.slotUpgradesCount = c.getAmount(Items.INSTANCE.getSlotUpgrade());
+            this.onPatternChanged();
             this.setChanged();
         });
         this.patternResourceContainer.addListener(container -> {
@@ -119,9 +120,9 @@ public class StepCrafterBlockEntity extends AbstractEditableNameBlockEntity<Step
             this.mainNetworkNode.setEnergyUsage(baseEnergyUsage + patternEnergyUsage + upgradeEnergyUsage);
             this.setChanged();
         });
-        this.patternResourceContainer.setListener(this);
         this.patternResourceContainer.setChangedListener(this::onPatternResourcesChange);
         this.mainNetworkNode.setBlockEntity(this);
+        this.mainNetworkNode.onAddedIntoContainer(new StepCrafterParentContainer(this));
     }
 
     @Override
@@ -247,7 +248,7 @@ public class StepCrafterBlockEntity extends AbstractEditableNameBlockEntity<Step
         }
         super.loadAdditional(tag, provider);
         // Item placement loads NBT after setLevel() therefore we need to restore the batchSize etc. here
-        this.refreshPatterns();
+        this.onPatternChanged();
     }
 
     @Override
@@ -284,9 +285,15 @@ public class StepCrafterBlockEntity extends AbstractEditableNameBlockEntity<Step
         return drops;
     }
 
+    @Override
+    public void clearContent() {
+        this.upgradeContainer.clearContent();
+        this.patternResourceContainer.clearContent();
+    }
+
     private void onPatternResourcesChange(final int index) {
         this.setChanged();
-        this.patternChanged(index);
+        this.onPatternChanged(index);
     }
 
     int getPriority() {
@@ -319,16 +326,7 @@ public class StepCrafterBlockEntity extends AbstractEditableNameBlockEntity<Step
     @Override
     public void setLevel(final Level level) {
         super.setLevel(level);
-        this.refreshPatterns();
-    }
-
-    private void refreshPatterns() {
-        if (this.level == null || this.level.isClientSide()) {
-            return;
-        }
-        for (int i = 0; i < this.patternResourceContainer.getContainerSize(); ++i) {
-            this.patternChanged(i);
-        }
+        this.onPatternChanged();
     }
 
     @Override
@@ -341,20 +339,24 @@ public class StepCrafterBlockEntity extends AbstractEditableNameBlockEntity<Step
             .create(level, sourcePosition, incomingDirection);
     }
 
-    @Override
-    public void patternChanged(final int slot) {
-        if (this.level == null) {
+    private void onPatternChanged() {
+        for (int i = 0; i < this.patternResourceContainer.getContainerSize(); ++i) {
+            this.onPatternChanged(i);
+        }
+    }
+
+    private void onPatternChanged(final int index) {
+        if (this.level == null || this.level.isClientSide()) {
             return;
         }
-        final Pattern pattern = RefinedStorageApi.INSTANCE.getPattern(this.patternResourceContainer.getItem(slot), this.level)
-            .orElse(null);
-        final ResourceMinMaxAmount resource = this.patternResourceContainer.get(slot);
-        this.mainNetworkNode.setPattern(
-            slot,
-            pattern != null && resource != null
-                ? new PatternMinMax(pattern, resource.minAmount(), resource.maxAmount(), resource.batchSize())
-                : null
-        );
+        final Pattern pattern = this.patternResourceContainer.isActive(index)
+            ? RefinedStorageApi.INSTANCE.getPattern(this.patternResourceContainer.getItem(index), this.level).orElse(null)
+            : null;
+        final ResourceMinMaxAmount resource = this.patternResourceContainer.get(index);
+        final PatternMinMax patternMinMax = pattern != null && resource != null
+            ? new PatternMinMax(pattern, resource.minAmount(), resource.maxAmount(), resource.batchSize())
+            : null;
+        this.mainNetworkNode.tryUpdatePattern(index, patternMinMax);
     }
 
     @Override

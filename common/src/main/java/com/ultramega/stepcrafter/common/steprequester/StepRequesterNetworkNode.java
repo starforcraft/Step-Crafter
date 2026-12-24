@@ -47,7 +47,7 @@ public class StepRequesterNetworkNode extends SimpleNetworkNode {
         final PatternResourceContainerImpl filterContainer = this.blockEntity.getFilterContainer();
         for (int i = 0; i < filterContainer.getContainerSize(); i++) {
             final ResourceMinMaxAmount resource = filterContainer.get(i);
-            if (resource == null || resource.batchSize() == 0) {
+            if (resource == null || resource.batchSize() == 0 || !filterContainer.isActive(i)) {
                 this.failedTaskTimeouts.remove(i);
                 continue;
             }
