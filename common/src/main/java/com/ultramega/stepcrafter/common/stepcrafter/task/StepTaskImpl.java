@@ -98,9 +98,15 @@ public class StepTaskImpl implements StepTask {
             return false;
         }
 
+        final StepTaskState previousState = this.state;
+        final long previousCraftedAmount = this.craftedAmount;
+        final Map<ResourceKey, StepTaskStatus.ItemType> previousIngredientsStatus = new HashMap<>(this.ingredientsStatus);
+
         final ResourceStatus status = this.craftOneItemNew(rootStorage);
         this.updateState(status);
-        return true;
+        return this.state != previousState
+            || this.craftedAmount != previousCraftedAmount
+            || !this.ingredientsStatus.equals(previousIngredientsStatus);
     }
 
     private void updateState(final ResourceStatus status) {

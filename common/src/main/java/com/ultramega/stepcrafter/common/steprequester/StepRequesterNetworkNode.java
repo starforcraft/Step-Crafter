@@ -15,17 +15,19 @@ import com.refinedmods.refinedstorage.api.network.node.NetworkNodeActor;
 import com.refinedmods.refinedstorage.api.network.storage.StorageNetworkComponent;
 import com.refinedmods.refinedstorage.api.storage.Actor;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-import org.jspecify.annotations.Nullable;
-
 public class StepRequesterNetworkNode extends ConfigurableEnergyNetworkNode {
     private static final int FAILED_TASK_TIMEOUT_TICKS = 20;
+    private static final int RESTORED_TASK_TIMEOUT_TICKS = 100;
 
     private final Actor actor = new NetworkNodeActor(this);
-    private final Map<Integer, @Nullable TaskId> runningTasks = new HashMap<>();
+    private final Map<Integer, TaskId> runningTasks = new HashMap<>();
+    // After loading, the autocrafter of a task can take a moment to join the network
+    private final Map<Integer, Integer> restoredTaskTimeouts = new HashMap<>();
     private final Map<Integer, Integer> failedTaskTimeouts = new HashMap<>();
 
     private StepRequesterBlockEntity blockEntity;
@@ -42,8 +44,8 @@ public class StepRequesterNetworkNode extends ConfigurableEnergyNetworkNode {
             return;
         }
 
-        this.failedTaskTimeouts.replaceAll((index, ticks) -> ticks - 1);
-        this.failedTaskTimeouts.values().removeIf(ticks -> ticks <= 0);
+        tickTimeouts(this.failedTaskTimeouts);
+        tickTimeouts(this.restoredTaskTimeouts);
 
         final AutocraftingNetworkComponent autocraftingComponent = this.network.getComponent(AutocraftingNetworkComponent.class);
         final StorageNetworkComponent storageComponent = this.network.getComponent(StorageNetworkComponent.class);
@@ -57,11 +59,10 @@ public class StepRequesterNetworkNode extends ConfigurableEnergyNetworkNode {
 
             for (int j = 0; j < this.blockEntity.getSpeed() + 1; j++) {
                 final long stored = storageComponent.get(resource.resource());
-                if (resource.status() != ResourceStatus.CRAFTING && stored >= resource.minAmount()) {
-                    break;
-                }
-                if (resource.status() == ResourceStatus.CRAFTING && stored >= resource.maxAmount()) {
-                    filterContainer.set(i, resource.toBuilder().status(ResourceStatus.FINISHED).build());
+                if (resource.isSatisfied(stored)) {
+                    if (resource.status() != ResourceStatus.FINISHED) {
+                        filterContainer.set(i, resource.toBuilder().status(ResourceStatus.FINISHED).build());
+                    }
                     break;
                 }
                 if (this.failedTaskTimeouts.containsKey(i)) {
@@ -77,12 +78,13 @@ public class StepRequesterNetworkNode extends ConfigurableEnergyNetworkNode {
                     final long batchSize = Math.min(needed, resource.batchSize());
 
                     final Optional<TaskId> task = autocraftingComponent.startTask(resource.resource(), batchSize, this.actor, false, new TimeoutableCancellationToken());
-                    this.runningTasks.put(i, task.orElse(null));
                     if (task.isEmpty()) {
                         this.failedTaskTimeouts.put(i, FAILED_TASK_TIMEOUT_TICKS);
                         filterContainer.set(i, resource.toBuilder().status(ResourceStatus.NOT_ENOUGH_INGREDIENTS).build());
                         break;
                     } else {
+                        this.runningTasks.put(i, task.get());
+                        this.blockEntity.setChanged();
                         this.failedTaskTimeouts.remove(i);
                         if (resource.status() != ResourceStatus.CRAFTING) {
                             filterContainer.set(i, resource.toBuilder().status(ResourceStatus.CRAFTING).build());
@@ -90,10 +92,10 @@ public class StepRequesterNetworkNode extends ConfigurableEnergyNetworkNode {
                     }
                 } catch (final IllegalStateException ignored) {
                     this.failedTaskTimeouts.put(i, FAILED_TASK_TIMEOUT_TICKS);
+                    // The pattern may only be gone temporarily, so the task is kept and crafting continues once it's back
                     if (resource.status() == ResourceStatus.CRAFTING) {
-                        filterContainer.set(i, resource.toBuilder().status(ResourceStatus.FINISHED).build());
+                        filterContainer.set(i, resource.toBuilder().status(ResourceStatus.NOT_ENOUGH_INGREDIENTS).build());
                     }
-                    this.runningTasks.remove(i);
                     break;
                 }
             }
@@ -101,16 +103,35 @@ public class StepRequesterNetworkNode extends ConfigurableEnergyNetworkNode {
     }
 
     private boolean isAlreadyRunningTask(final int index, final AutocraftingNetworkComponent autocraftingComponent) {
-        if (this.runningTasks.get(index) == null) {
+        final TaskId taskId = this.runningTasks.get(index);
+        if (taskId == null) {
             return false;
         }
 
         if (autocraftingComponent instanceof AutocraftingNetworkComponentImplInvoker autocrafting) {
-            final PatternProvider patternProvider = autocrafting.stepcrafter$getProviderByTaskId().get(this.runningTasks.get(index));
-            return patternProvider != null;
+            final PatternProvider patternProvider = autocrafting.stepcrafter$getProviderByTaskId().get(taskId);
+            if (patternProvider != null) {
+                this.restoredTaskTimeouts.remove(index);
+                return true;
+            }
+            return this.restoredTaskTimeouts.containsKey(index);
         }
 
         return false;
+    }
+
+    private static void tickTimeouts(final Map<Integer, Integer> timeouts) {
+        timeouts.replaceAll((index, ticks) -> ticks - 1);
+        timeouts.values().removeIf(ticks -> ticks <= 0);
+    }
+
+    Map<Integer, TaskId> getRunningTasks() {
+        return Collections.unmodifiableMap(this.runningTasks);
+    }
+
+    void restoreRunningTask(final int index, final TaskId taskId) {
+        this.runningTasks.put(index, taskId);
+        this.restoredTaskTimeouts.put(index, RESTORED_TASK_TIMEOUT_TICKS);
     }
 
     public void setBlockEntity(final StepRequesterBlockEntity blockEntity) {

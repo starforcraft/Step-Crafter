@@ -51,12 +51,13 @@ public record ResourceMinMaxAmount(ResourceKey resource, long minAmount, long ma
     /**
      * @param resource the resource, must be non-null
      * @param minAmount the minAmount, must be non-negative
-     * @param maxAmount the maxAmount, must be non-negative
+     * @param maxAmount the maxAmount, must be non-negative, raised to the minAmount if it's lower
      * @param batchSize the batchSize, must be non-negative
      * @param status if the resource is currently being crafted, needed for the min max functionality
      */
     public ResourceMinMaxAmount {
         validate(resource, minAmount, maxAmount, batchSize);
+        maxAmount = Math.max(minAmount, maxAmount);
     }
 
     public static void validate(final ResourceKey resource, final long minAmount, final long maxAmount, final long batchSize) {
@@ -71,6 +72,16 @@ public record ResourceMinMaxAmount(ResourceKey resource, long minAmount, long ma
      */
     public boolean isMaintained() {
         return this.maxAmount > 0;
+    }
+
+    /**
+     * Crafting starts below the min amount and continues until the max amount is reached, even if it can't continue in the meantime.
+     *
+     * @param stored the amount that is currently stored
+     * @return whether nothing has to be crafted at the moment
+     */
+    public boolean isSatisfied(final long stored) {
+        return stored >= (this.status == ResourceStatus.FINISHED ? this.minAmount : this.maxAmount);
     }
 
     public Builder toBuilder() {

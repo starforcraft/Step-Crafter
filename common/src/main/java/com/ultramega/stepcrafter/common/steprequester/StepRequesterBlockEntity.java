@@ -10,6 +10,7 @@ import com.ultramega.stepcrafter.common.support.patternresource.PatternResourceC
 import com.ultramega.stepcrafter.common.support.patternresource.PatternResourceContainerData;
 import com.ultramega.stepcrafter.common.support.patternresource.PatternResourceContainerImpl;
 
+import com.refinedmods.refinedstorage.api.autocrafting.task.TaskId;
 import com.refinedmods.refinedstorage.common.api.RefinedStorageApi;
 import com.refinedmods.refinedstorage.common.api.support.network.InWorldNetworkNodeContainer;
 import com.refinedmods.refinedstorage.common.support.containermenu.ExtendedMenuProvider;
@@ -20,6 +21,7 @@ import java.util.function.Supplier;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamEncoder;
@@ -44,6 +46,9 @@ public class StepRequesterBlockEntity extends AbstractEditableNameBlockEntity<St
     private static final String TAG_UPGRADES = "upgr";
     private static final String TAG_RESOURCE_FILTER = "rf";
     private static final String TAG_VISIBLE_TO_THE_STEP_REQUESTER_MANAGER = "vsrm";
+    private static final String TAG_RUNNING_TASKS = "tasks";
+    private static final String TAG_RUNNING_TASK_SLOT = "slot";
+    private static final String TAG_RUNNING_TASK_ID = "id";
 
     private final PatternResourceContainerImpl filterContainer;
     private final UpgradeContainer upgradeContainer;
@@ -147,11 +152,21 @@ public class StepRequesterBlockEntity extends AbstractEditableNameBlockEntity<St
     public void saveAdditional(final ValueOutput output) {
         super.saveAdditional(output);
         output.store(TAG_UPGRADES, ItemContainerContents.CODEC, ItemContainerContents.fromItems(this.upgradeContainer.getItems()));
+        final ValueOutput.ValueOutputList runningTasks = output.childrenList(TAG_RUNNING_TASKS);
+        this.mainNetworkNode.getRunningTasks().forEach((slot, taskId) -> {
+            final ValueOutput runningTask = runningTasks.addChild();
+            runningTask.putInt(TAG_RUNNING_TASK_SLOT, slot);
+            runningTask.store(TAG_RUNNING_TASK_ID, UUIDUtil.CODEC, taskId.id());
+        });
     }
 
     @Override
     public void loadAdditional(final ValueInput input) {
         input.read(TAG_UPGRADES, ItemContainerContents.CODEC).ifPresent(this.upgradeContainer::load);
+        for (final ValueInput runningTask : input.childrenListOrEmpty(TAG_RUNNING_TASKS)) {
+            runningTask.read(TAG_RUNNING_TASK_ID, UUIDUtil.CODEC).ifPresent(id ->
+                this.mainNetworkNode.restoreRunningTask(runningTask.getIntOr(TAG_RUNNING_TASK_SLOT, 0), new TaskId(id)));
+        }
         super.loadAdditional(input);
     }
 
