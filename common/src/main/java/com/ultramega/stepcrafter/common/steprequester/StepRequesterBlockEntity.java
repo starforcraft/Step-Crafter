@@ -9,6 +9,7 @@ import com.ultramega.stepcrafter.common.support.AbstractEditableNameBlockEntity;
 import com.ultramega.stepcrafter.common.support.patternresource.PatternResourceContainerData;
 import com.ultramega.stepcrafter.common.support.patternresource.PatternResourceContainerImpl;
 
+import com.refinedmods.refinedstorage.api.autocrafting.task.TaskId;
 import com.refinedmods.refinedstorage.api.core.NullableType;
 import com.refinedmods.refinedstorage.common.api.RefinedStorageApi;
 import com.refinedmods.refinedstorage.common.api.support.network.InWorldNetworkNodeContainer;
@@ -24,6 +25,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -44,6 +46,9 @@ public class StepRequesterBlockEntity extends AbstractEditableNameBlockEntity<St
     private static final String TAG_UPGRADES = "upgr";
     private static final String TAG_RESOURCE_FILTER = "rf";
     private static final String TAG_VISIBLE_TO_THE_STEP_REQUESTER_MANAGER = "vsrm";
+    private static final String TAG_RUNNING_TASKS = "tasks";
+    private static final String TAG_RUNNING_TASK_SLOT = "slot";
+    private static final String TAG_RUNNING_TASK_ID = "id";
 
     private final PatternResourceContainerImpl filterContainer;
     private final UpgradeContainer upgradeContainer;
@@ -148,6 +153,14 @@ public class StepRequesterBlockEntity extends AbstractEditableNameBlockEntity<St
     public void saveAdditional(final CompoundTag tag, final HolderLookup.Provider provider) {
         super.saveAdditional(tag, provider);
         tag.put(TAG_UPGRADES, ContainerUtil.write(this.upgradeContainer, provider));
+        final ListTag runningTasks = new ListTag();
+        this.mainNetworkNode.getRunningTasks().forEach((slot, taskId) -> {
+            final CompoundTag runningTask = new CompoundTag();
+            runningTask.putInt(TAG_RUNNING_TASK_SLOT, slot);
+            runningTask.putUUID(TAG_RUNNING_TASK_ID, taskId.id());
+            runningTasks.add(runningTask);
+        });
+        tag.put(TAG_RUNNING_TASKS, runningTasks);
     }
 
     @Override
@@ -161,6 +174,11 @@ public class StepRequesterBlockEntity extends AbstractEditableNameBlockEntity<St
     public void loadAdditional(final CompoundTag tag, final HolderLookup.Provider provider) {
         if (tag.contains(TAG_UPGRADES)) {
             ContainerUtil.read(tag.getCompound(TAG_UPGRADES), this.upgradeContainer, provider);
+        }
+        for (final Tag runningTask : tag.getList(TAG_RUNNING_TASKS, Tag.TAG_COMPOUND)) {
+            if (runningTask instanceof CompoundTag task && task.hasUUID(TAG_RUNNING_TASK_ID)) {
+                this.mainNetworkNode.restoreRunningTask(task.getInt(TAG_RUNNING_TASK_SLOT), new TaskId(task.getUUID(TAG_RUNNING_TASK_ID)));
+            }
         }
         super.loadAdditional(tag, provider);
     }

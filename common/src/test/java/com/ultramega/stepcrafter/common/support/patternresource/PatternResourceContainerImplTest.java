@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -93,6 +94,37 @@ class PatternResourceContainerImplTest {
         this.container.setItem(3, ItemStack.EMPTY);
 
         assertEquals(List.of(3, 3, 3), changes);
+    }
+
+    @Test
+    void raisesTheMaxAmountToTheMinAmount() {
+        this.container.setItem(0, new ItemStack(Items.PAPER));
+        this.container.setAmounts(0, 100, 10, 1);
+        this.container.setDefaultAmounts(64, 0, 1);
+        this.container.setItem(1, new ItemStack(Items.MAP));
+
+        assertEquals(new ResourceMinMaxAmount(new ItemResource(Items.PAPER), 100, 100, 1, ResourceStatus.FINISHED), this.container.get(0));
+        assertEquals(new ResourceMinMaxAmount(new ItemResource(Items.MAP), 64, 64, 1, ResourceStatus.FINISHED), this.container.get(1));
+    }
+
+    @Test
+    void doesNotAcceptNegativeAmounts() {
+        this.container.setItem(0, new ItemStack(Items.PAPER));
+        this.container.setAmounts(0, -1, -1, -1);
+
+        assertEquals(new ResourceMinMaxAmount(new ItemResource(Items.PAPER), 0, 0, 0, ResourceStatus.FINISHED), this.container.get(0));
+    }
+
+    @Test
+    void continuesUntilTheMaxAmountAfterAnInterruption() {
+        for (final ResourceStatus status : ResourceStatus.values()) {
+            final ResourceMinMaxAmount amounts = PAPER_AMOUNTS.toBuilder().status(status).build();
+
+            assertFalse(amounts.isSatisfied(9));
+            assertEquals(status == ResourceStatus.FINISHED, amounts.isSatisfied(10));
+            assertEquals(status == ResourceStatus.FINISHED, amounts.isSatisfied(199));
+            assertTrue(amounts.isSatisfied(200));
+        }
     }
 
     @Test

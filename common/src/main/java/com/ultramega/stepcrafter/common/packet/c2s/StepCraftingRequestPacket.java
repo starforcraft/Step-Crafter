@@ -33,7 +33,7 @@ public record StepCraftingRequestPacket(UUID id, PlatformResourceKey resource, l
 
     public static void handle(final StepCraftingRequestPacket packet, final PacketContext ctx) {
         final Player player = ctx.getPlayer();
-        if (player.containerMenu instanceof StepTaskProvider provider) {
+        if (packet.amount > 0 && player.containerMenu instanceof StepTaskProvider provider) {
             final PlayerActor playerActor = new PlayerActor(player);
             final var taskId = provider.stepcrafter$startStepCraftingTask(packet.resource, packet.amount, playerActor, packet.notifyPlayer,
                 new TimeoutableCancellationToken());

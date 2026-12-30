@@ -132,9 +132,9 @@ public class PatternResourceContainerImpl extends PatternInventory {
     }
 
     public void setDefaultAmounts(final double minAmount, final double maxAmount, final double batchSize) {
-        this.defaultMinAmount = minAmount;
-        this.defaultMaxAmount = maxAmount;
-        this.defaultBatchSize = batchSize;
+        this.defaultMinAmount = Math.max(0, minAmount);
+        this.defaultMaxAmount = Math.max(0, maxAmount);
+        this.defaultBatchSize = Math.max(0, batchSize);
         this.hasDefaultAmounts = true;
     }
 
@@ -171,7 +171,11 @@ public class PatternResourceContainerImpl extends PatternInventory {
             return;
         }
 
-        this.update(index, slot.toBuilder().minAmount(minAmount).maxAmount(maxAmount).batchSize(batchSize).build());
+        this.update(index, slot.toBuilder()
+            .minAmount(Math.max(0, minAmount))
+            .maxAmount(Math.max(0, maxAmount))
+            .batchSize(Math.max(0, batchSize))
+            .build());
     }
 
     public long getMinAmount(final int index) {

@@ -74,11 +74,10 @@ public class StepCrafterNetworkNode extends SimpleNetworkNode implements StepCra
                 final ResourceKey resourceKey = pattern.pattern().layout().outputs().getFirst().resource();
                 final long stored = storageComponent.get(resourceKey);
                 final ResourceStatus status = resource.status();
-                if (status != ResourceStatus.CRAFTING && stored >= resource.minAmount()) {
-                    break;
-                }
-                if (status == ResourceStatus.CRAFTING && stored >= resource.maxAmount()) {
-                    patternResources.set(i, resource.toBuilder().status(ResourceStatus.FINISHED).build());
+                if (resource.isSatisfied(stored)) {
+                    if (status != ResourceStatus.FINISHED) {
+                        patternResources.set(i, resource.toBuilder().status(ResourceStatus.FINISHED).build());
+                    }
                     break;
                 }
 
