@@ -18,5 +18,5 @@ config="stepcrafter.mixins.json"
 [[dependencies.stepcrafter]]
 modId = "refinedstorage"
 type = "required"
-versionRange = "3.3.0"
+versionRange = "[3.6.1,4)"
 side = "BOTH"
