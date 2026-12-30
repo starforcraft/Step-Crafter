@@ -12,8 +12,8 @@ import com.refinedmods.refinedstorage.common.Platform;
 import com.refinedmods.refinedstorage.common.api.grid.view.GridResource;
 import com.refinedmods.refinedstorage.common.autocrafting.preview.AutocraftingRequest;
 import com.refinedmods.refinedstorage.common.grid.AbstractGridContainerMenu;
-import com.refinedmods.refinedstorage.common.grid.AutocraftableResourceHint;
 import com.refinedmods.refinedstorage.common.grid.screen.AbstractGridScreen;
+import com.refinedmods.refinedstorage.common.support.Colors;
 import com.refinedmods.refinedstorage.common.support.stretching.AbstractStretchingScreen;
 import com.refinedmods.refinedstorage.common.support.widget.TextMarquee;
 
@@ -89,7 +89,7 @@ public abstract class MixinAbstractGridScreen<T extends AbstractGridContainerMen
                     slotX,
                     slotY,
                     true,
-                    AutocraftableResourceHint.AUTOCRAFTABLE.getColor()
+                    Colors.gridSlotAutocraftable
                 );
                 stepcrafter$renderHalfSlotBackground(
                     graphics,

@@ -25,11 +25,12 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 
+import static com.refinedmods.refinedstorage.common.support.Colors.autocraftingMonitorItem;
+import static com.refinedmods.refinedstorage.common.support.Colors.autocraftingMonitorItemHover;
 import static com.refinedmods.refinedstorage.common.support.Sprites.ERROR;
 import static com.refinedmods.refinedstorage.common.support.Sprites.ICON_SIZE;
 import static com.refinedmods.refinedstorage.common.util.IdentifierUtil.createIdentifier;
 import static com.refinedmods.refinedstorage.common.util.IdentifierUtil.createTranslation;
-import static com.refinedmods.refinedstorage.common.util.MathUtil.darkenARGB;
 import static com.ultramega.stepcrafter.common.StepCrafterIdentifierUtil.createStepCrafterTranslation;
 
 public class StepCraftingMonitorScreen extends AbstractBaseScreen<AbstractStepCraftingMonitorContainerMenu>
@@ -41,8 +42,8 @@ public class StepCraftingMonitorScreen extends AbstractBaseScreen<AbstractStepCr
     private static final int COLUMNS = 3;
     private static final int ITEMS_AREA_HEIGHT = 179;
 
-    private static final int ITEM_COLOR = 0xFFDBDBDB;
     private static final int MISSING_COLOR = 0xFFDB5E5E;
+    private static final int MISSING_HOVER_COLOR = 0xFFC55454;
 
     private static final int ROW_HEIGHT = 30;
     private static final int ROW_WIDTH = 221;
@@ -224,22 +225,22 @@ public class StepCraftingMonitorScreen extends AbstractBaseScreen<AbstractStepCr
             return;
         }
         graphics.blitSprite(ROW, x, y, ROW_WIDTH, ROW_HEIGHT);
-        for (int column = i * COLUMNS; column < Math.min(i * COLUMNS + COLUMNS, items.size()); ++column) {
-            final StepTaskStatus.Item item = items.get(column);
+        for (int column = i * COLUMNS; column < i * COLUMNS + COLUMNS; ++column) {
             final int xx = x + (column % COLUMNS) * 74;
-            this.renderItem(graphics, xx, y, item, mouseX, mouseY);
+            if (column >= items.size()) {
+                // The cells in the row sprite are transparent, so empty ones have to be filled as well
+                graphics.fill(xx, y, xx + 73, y + 29, autocraftingMonitorItem);
+                continue;
+            }
+            this.renderItem(graphics, xx, y, items.get(column), mouseX, mouseY);
         }
     }
 
     private static int getItemColor(final StepTaskStatus.Item item, final boolean hovering) {
-        return hovering ? darkenARGB(getItemColor(item), 0.1) : getItemColor(item);
-    }
-
-    private static int getItemColor(final StepTaskStatus.Item item) {
         if (item.type() == ItemType.MISSING) {
-            return MISSING_COLOR;
+            return hovering ? MISSING_HOVER_COLOR : MISSING_COLOR;
         }
-        return ITEM_COLOR;
+        return hovering ? autocraftingMonitorItemHover : autocraftingMonitorItem;
     }
 
     private void renderItem(final GuiGraphics graphics,
@@ -249,10 +250,7 @@ public class StepCraftingMonitorScreen extends AbstractBaseScreen<AbstractStepCr
                             final double mouseX,
                             final double mouseY) {
         final boolean hovering = this.isHovering(x - this.leftPos, y - this.topPos, 73, 29, mouseX, mouseY);
-        final int color = getItemColor(item, hovering);
-        if (color != ITEM_COLOR) {
-            graphics.fill(x, y, x + 73, y + 29, color);
-        }
+        graphics.fill(x, y, x + 73, y + 29, getItemColor(item, hovering));
         if (item.type() != StepTaskStatus.ItemType.NORMAL) {
             renderItemErrorIcon(graphics, x, y);
         }
